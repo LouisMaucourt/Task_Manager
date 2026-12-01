@@ -45,38 +45,46 @@ export async function updateTask(
 	id: string,
 	body: UpdateTaskBody,
 ): Promise<Task | null> {
+	const { title, description, priority, position, listId } = body;
+	let newPosition = position;
+	if (listId) {
+		const check = await pool.query(
+			`SELECT 1
+			 FROM tasks t
+			 JOIN board_lists bl ON bl.id = $2::uuid
+			 JOIN boards b ON b.id = bl.board_id AND b.project_id = t.project_id
+			 WHERE t.id = $1::uuid`,
+			[id, listId],
+		);
+		if (check.rowCount === 0) return null;
+		if (newPosition === undefined) {
+			const last = await pool.query(
+				`SELECT COALESCE(MAX(position), 0) + 1 AS position
+				 FROM tasks WHERE list_id = $1::uuid`,
+				[listId],
+			);
+			newPosition = last.rows[0].position;
+		}
+	}
+
 	const result = await pool.query(
 		`UPDATE tasks
-		 SET title = COALESCE($2, title),
-			 description = COALESCE($3, description),
-			 priority = COALESCE($4, priority),
-			 position = CASE
-				WHEN $5 IS NOT NULL THEN $5
-				WHEN $6 IS NOT NULL AND $6 <> list_id THEN
-					(SELECT COALESCE(MAX(position), 0) + 1 FROM tasks WHERE list_id = $6)
-				ELSE position
-			 END,
-			 list_id = COALESCE($6, list_id),
-			 updated_at = now()
-		 WHERE id = $1
-		   AND (
-				$6 IS NULL
-				OR EXISTS (
-					SELECT 1
-					FROM board_lists bl
-					JOIN boards b ON b.id = bl.board_id
-					WHERE bl.id = $6 AND b.project_id = tasks.project_id
-				)
-		   )
+		 SET title       = COALESCE($2::text, title),
+		     description = COALESCE($3::text, description),
+		     priority    = COALESCE($4::task_priority, priority),
+		     position    = COALESCE($5::double precision, position),
+		     list_id     = COALESCE($6::uuid, list_id),
+		     updated_at  = now()
+		 WHERE id = $1::uuid
 		 RETURNING id, title, COALESCE(description, '') AS description,
-				   position, priority, list_id AS "listId"`,
+		           position, priority, list_id AS "listId"`,
 		[
 			id,
-			body.title ?? null,
-			body.description ?? null,
-			body.priority ?? null,
-			body.position ?? null,
-			body.listId ?? null,
+			title ?? null,
+			description ?? null,
+			priority ?? null,
+			newPosition ?? null,
+			listId ?? null,
 		],
 	);
 

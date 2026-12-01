@@ -10,10 +10,10 @@ async function migrate() {
 		await client.query("BEGIN");
 		await client.query(schema);
 		await client.query("COMMIT");
-		console.log("✅ Migration OK");
+		console.log("Migration OK");
 	} catch (err) {
 		await client.query("ROLLBACK");
-		console.error("❌ Migration failed");
+		console.error("Migration failed");
 		console.error(err);
 		process.exitCode = 1;
 	} finally {

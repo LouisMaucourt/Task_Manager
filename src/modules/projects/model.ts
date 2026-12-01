@@ -24,7 +24,6 @@ export const ProjectModel = {
 		workspaceId: t.String(),
 	}),
 };
-
 export type Project = UnwrapSchema<typeof ProjectModel.createResponse>;
 export type CreateProjectBody = UnwrapSchema<typeof ProjectModel.createBody>;
 export type updateProjectBody = UnwrapSchema<typeof ProjectModel.updateBody>;
